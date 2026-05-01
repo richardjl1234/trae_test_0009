@@ -41,6 +41,7 @@
 
     <script type="py">
         from js import document, window
+        from pyodide.ffi import create_proxy
         from datetime import datetime, date
         import json
 
@@ -48,6 +49,8 @@
             def __init__(self):
                 self.tasks = []
                 self.current_filter = "all"
+                self._proxies = []
+                self._task_proxies = {}
                 self.load_tasks_from_storage()
                 self.bind_events()
                 self.render_tasks()
@@ -62,20 +65,25 @@
             def save_tasks_to_storage(self):
                 window.localStorage.setItem("todo_tasks", json.dumps(self.tasks))
 
+            def _create_proxy(self, func):
+                proxy = create_proxy(func)
+                self._proxies.append(proxy)
+                return proxy
+
             def bind_events(self):
                 add_btn = document.getElementById("add-task-btn")
-                add_btn.addEventListener("click", self.add_task)
+                add_btn.addEventListener("click", self._create_proxy(self.add_task))
 
                 task_input = document.getElementById("task-input")
-                task_input.addEventListener("keypress", self.on_task_input_keypress)
+                task_input.addEventListener("keypress", self._create_proxy(self.on_task_input_keypress))
 
-                document.getElementById("filter-all").addEventListener("click", lambda e: self.set_filter("all"))
-                document.getElementById("filter-active").addEventListener("click", lambda e: self.set_filter("active"))
-                document.getElementById("filter-completed").addEventListener("click", lambda e: self.set_filter("completed"))
+                document.getElementById("filter-all").addEventListener("click", self._create_proxy(lambda e: self.set_filter("all")))
+                document.getElementById("filter-active").addEventListener("click", self._create_proxy(lambda e: self.set_filter("active")))
+                document.getElementById("filter-completed").addEventListener("click", self._create_proxy(lambda e: self.set_filter("completed")))
 
-                document.getElementById("import-btn").addEventListener("click", self.trigger_import)
-                document.getElementById("export-btn").addEventListener("click", self.export_data)
-                document.getElementById("file-input").addEventListener("change", self.handle_file_import)
+                document.getElementById("import-btn").addEventListener("click", self._create_proxy(self.trigger_import))
+                document.getElementById("export-btn").addEventListener("click", self._create_proxy(self.export_data))
+                document.getElementById("file-input").addEventListener("change", self._create_proxy(self.handle_file_import))
 
             def on_task_input_keypress(self, event):
                 if event.key == "Enter":
@@ -111,6 +119,14 @@
                 import time
                 return str(int(time.time() * 1000))
 
+            def _get_toggle_proxy(self, task_id):
+                if task_id not in self._task_proxies:
+                    self._task_proxies[task_id] = {
+                        "toggle": self._create_proxy(lambda e: self.toggle_task(task_id)),
+                        "delete": self._create_proxy(lambda e: self.delete_task(task_id))
+                    }
+                return self._task_proxies[task_id]
+
             def toggle_task(self, task_id):
                 for task in self.tasks:
                     if task["id"] == task_id:
@@ -121,6 +137,8 @@
 
             def delete_task(self, task_id):
                 self.tasks = [task for task in self.tasks if task["id"] != task_id]
+                if task_id in self._task_proxies:
+                    del self._task_proxies[task_id]
                 self.save_tasks_to_storage()
                 self.render_tasks()
 
@@ -180,7 +198,9 @@
                 checkbox = document.createElement("input")
                 checkbox.type = "checkbox"
                 checkbox.checked = task["completed"]
-                checkbox.addEventListener("change", lambda e, tid=task["id"]: self.toggle_task(tid))
+                
+                proxies = self._get_toggle_proxy(task["id"])
+                checkbox.addEventListener("change", proxies["toggle"])
                 checkbox_div.appendChild(checkbox)
 
                 content_div = document.createElement("div")
@@ -210,7 +230,7 @@
                 delete_btn = document.createElement("button")
                 delete_btn.className = "delete-btn"
                 delete_btn.textContent = "删除"
-                delete_btn.addEventListener("click", lambda e, tid=task["id"]: self.delete_task(tid))
+                delete_btn.addEventListener("click", proxies["delete"])
 
                 task_div.appendChild(checkbox_div)
                 task_div.appendChild(content_div)
@@ -245,7 +265,7 @@
                     except Exception as ex:
                         window.alert(f"导入失败: {str(ex)}")
                 
-                reader.onload = on_load
+                reader.onload = self._create_proxy(on_load)
                 reader.readAsText(file)
                 file_input.value = ""
 
