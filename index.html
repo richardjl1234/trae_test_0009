@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人待办事项管理</title>
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.10.1/core.css">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="https://pyscript.net/releases/2024.10.1/core.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📋 个人待办事项管理</h1>
+            <p class="subtitle">高效管理您的日程和任务</p>
+        </header>
+
+        <div class="action-bar">
+            <div class="import-export">
+                <button id="import-btn" class="btn btn-secondary">导入数据</button>
+                <button id="export-btn" class="btn btn-secondary">导出数据</button>
+            </div>
+            <input type="file" id="file-input" accept=".json" style="display: none;">
+        </div>
+
+        <div class="add-task-section">
+            <input type="text" id="task-input" placeholder="输入新任务..." class="task-input">
+            <input type="date" id="deadline-input" class="date-input">
+            <button id="add-task-btn" class="btn btn-primary">添加任务</button>
+        </div>
+
+        <div class="task-filters">
+            <button id="filter-all" class="filter-btn active">全部</button>
+            <button id="filter-active" class="filter-btn">进行中</button>
+            <button id="filter-completed" class="filter-btn">已完成</button>
+        </div>
+
+        <div id="task-list" class="task-list">
+        </div>
+    </div>
+
+    <script type="py" src="todo.py" config='{
+        "packages": [],
+        "files": {}
+    }'></script>
+</body>
+</html>
